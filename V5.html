@@ -1,0 +1,1155 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema de Reinspección Carhartt</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Estilos CSS personalizados */
+        .modal {
+            transition: opacity 0.3s ease-in-out;
+        }
+
+        .modal-content {
+            transition: transform 0.3s ease-in-out;
+            max-height: 80vh;
+            overflow-y: auto;
+        }
+
+        .modal.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .modal.hidden .modal-content {
+            transform: translateY(-20px);
+        }
+
+        .size-row {
+            border: 1px solid #e5e7eb;
+            border-radius: 8px;
+            margin-bottom: 12px;
+        }
+
+        .size-header {
+            background-color: #f9fafb;
+            padding: 12px;
+            border-bottom: 1px solid #e5e7eb;
+            font-weight: 600;
+            color: #374151;
+        }
+
+        .size-inputs {
+            padding: 16px;
+            display: flex;
+            gap: 16px;
+            flex-wrap: wrap;
+        }
+
+        .box-type-section {
+            border: 1px solid #e5e7eb;
+            border-radius: 6px;
+            padding: 12px;
+            flex: 1;
+            min-width: 250px;
+            background-color: #fafafa;
+        }
+
+        .box-type-header {
+            font-weight: 500;
+            color: #4b5563;
+            margin-bottom: 8px;
+            text-align: center;
+        }
+
+        .input-group {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+        }
+
+        .input-group label {
+            font-size: 12px;
+            color: #6b7280;
+            min-width: 80px;
+        }
+
+        .input-group input {
+            flex: 1;
+            padding: 6px 8px;
+            border: 1px solid #d1d5db;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+
+        .input-group input:focus {
+            outline: none;
+            border-color: #3b82f6;
+            box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2);
+        }
+
+        .scanner-input:focus {
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.5);
+            border-color: #3b82f6;
+        }
+
+        .disabled-checkbox {
+            cursor: not-allowed;
+            opacity: 0.5;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 min-h-screen">
+    <header class="bg-blue-600 text-white p-4 shadow-lg">
+        <div class="container mx-auto flex justify-between items-center">
+            <h1 class="text-2xl font-bold">Sistema de Reinspección Carhartt</h1>
+            <div>
+                <button onclick="app.showNewOrderModal()" class="bg-green-500 hover:bg-green-600 px-4 py-2 rounded-lg font-semibold transition-colors mr-2">
+                    + Nueva Orden
+                </button>
+                <button onclick="app.showMaintenanceModal()" class="bg-yellow-500 hover:bg-yellow-600 px-4 py-2 rounded-lg font-semibold transition-colors mr-2">
+                    Mantenimiento
+                </button>
+                <button onclick="app.showSkuModal()" class="bg-purple-500 hover:bg-purple-600 px-4 py-2 rounded-lg font-semibold transition-colors">
+                    Gestión de SKUs
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <div class="container mx-auto p-4">
+        <div class="bg-white rounded-lg shadow-md mb-4 p-4">
+            <label for="orderSelect" class="block text-sm font-medium text-gray-700">Seleccionar Orden:</label>
+            <select id="orderSelect" class="mt-1 block w-full pl-3 pr-10 py-2 text-base border-gray-300 focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm rounded-md" onchange="app.showOrder(this.value)">
+                <option value="">Selecciona una orden</option>
+            </select>
+        </div>
+
+        <div id="orderContent" class="bg-white rounded-lg shadow-md p-6">
+            <div class="text-center text-gray-500 py-8">
+                <p class="text-lg">Crea una nueva orden de producción para comenzar</p>
+            </div>
+        </div>
+    </div>
+
+    <div id="newOrderModal" class="modal fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 hidden z-50">
+        <div class="bg-white rounded-lg max-w-4xl w-full modal-content">
+            <div class="flex justify-between items-center p-6 border-b">
+                <h2 class="text-xl font-bold">Nueva Orden de Producción</h2>
+                <button onclick="app.closeNewOrderModal()" class="text-gray-500 hover:text-gray-700">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                    </svg>
+                </button>
+            </div>
+            <div class="p-6">
+                <form id="newOrderForm">
+                    <div class="mb-4">
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Número de Orden</label>
+                        <input type="text" id="orderNumber" required pattern="[0-9]{10}" title="El número de orden debe ser de 10 dígitos" class="w-full p-3 border border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500">
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                        <div>
+                            <label for="orderStyle" class="block text-sm font-medium text-gray-700 mb-2">Estilo</label>
+                            <select id="orderStyle" required class="w-full p-3 border border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500" onchange="app.generateSizeInputs()">
+                                <option value="">Selecciona un estilo</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="orderColor" class="block text-sm font-medium text-gray-700 mb-2">Color</label>
+                            <select id="orderColor" required class="w-full p-3 border border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500" onchange="app.generateSizeInputs()">
+                                <option value="">Selecciona un color</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="mb-6">
+                        <h3 class="text-lg font-semibold text-gray-800 mb-4">Configuración por Talla</h3>
+                        <p class="text-sm text-gray-600 mb-4">Para cada talla, especifica la cantidad de cajas grandes y pequeñas, junto con las piezas por caja. **El SKU se asignará automáticamente.**</p>
+                        <div id="sizesContainer"></div>
+                    </div>
+                    <div class="flex justify-end space-x-3 mt-6 pt-4 border-t">
+                        <button type="button" onclick="app.closeNewOrderModal()" class="px-6 py-2 text-gray-600 hover:text-gray-800 transition-colors">
+                            Cancelar
+                        </button>
+                        <button type="submit" class="bg-green-600 hover:bg-green-700 text-white px-6 py-2 rounded-md transition-colors">
+                            Crear Orden
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div id="scanModal" class="modal fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 hidden z-50">
+        <div class="bg-white rounded-lg max-w-sm w-full p-6 modal-content">
+            <div class="flex justify-end">
+                <button onclick="app.closeScanModal()" class="text-gray-500 hover:text-gray-700">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                    </svg>
+                </button>
+            </div>
+            <div class="text-center mb-4">
+                <div class="mx-auto w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center mb-3">
+                    <svg class="w-8 h-8 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V6a1 1 0 00-1-1H5a1 1 0 00-1 1v1a1 1 0 001 1z"></path>
+                    </svg>
+                </div>
+                <h3 class="text-lg font-semibold">Escanear Piezas</h3>
+                <p class="text-sm text-gray-600 mt-1">Talla: <span id="scanSize"></span></p>
+            </div>
+            <div class="space-y-4">
+                <div id="boxStatus" class="text-center font-bold text-gray-700">
+                    <span id="scannedInBox">0</span> / <span id="piecesPerBox">0</span> piezas en caja
+                </div>
+                <div class="flex items-center justify-center space-x-2">
+                    <input type="checkbox" id="smallBoxCheck" onchange="app.updateBoxSize()" class="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded">
+                    <label for="smallBoxCheck" class="text-sm font-medium text-gray-700">Escanear caja pequeña</label>
+                </div>
+                <div>
+                    <label id="scannerLabel" class="block text-sm font-medium text-gray-700 mb-1">Escanear Código (SKU/EPC)</label>
+                    <input type="text" id="scannerInput" class="scanner-input w-full p-3 border border-gray-300 rounded-md text-center text-lg font-semibold">
+                </div>
+                <div id="scanMessage" class="text-center text-sm font-semibold h-4"></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="notification" class="fixed top-4 right-4 bg-green-500 text-white py-2 px-4 rounded-md shadow-lg transition-transform transform translate-x-full hidden z-50">
+        Caja completada ✅
+    </div>
+
+    <div id="maintenanceModal" class="modal fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 hidden z-50">
+        <div class="bg-white rounded-lg max-w-4xl w-full modal-content">
+            <div class="flex justify-between items-center p-6 border-b">
+                <h2 class="text-xl font-bold">Mantenimiento de Órdenes</h2>
+                <button onclick="app.closeMaintenanceModal()" class="text-gray-500 hover:text-gray-700">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                    </svg>
+                </button>
+            </div>
+            <div class="p-6 overflow-y-auto">
+                <label for="maintenanceOrderSelect" class="block text-sm font-medium text-gray-700">Seleccionar Orden:</label>
+                <select id="maintenanceOrderSelect" class="mt-1 block w-full pl-3 pr-10 py-2 text-base border-gray-300 focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm rounded-md" onchange="app.loadOrderForMaintenance(this.value)">
+                    <option value="">Selecciona una orden</option>
+                </select>
+                <div id="maintenanceContent" class="mt-4"></div>
+            </div>
+            <div class="flex justify-between p-6 border-t">
+                <button onclick="app.downloadOrderData()" class="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded-md transition-colors">
+                    Descargar Orden
+                </button>
+                <button onclick="app.saveMaintenanceChanges()" class="bg-green-600 hover:bg-green-700 text-white px-6 py-2 rounded-md transition-colors">
+                    Guardar Cambios
+                </button>
+                <button onclick="app.showConfirmationModal()" class="bg-red-600 hover:bg-red-700 text-white px-6 py-2 rounded-md transition-colors">
+                    Eliminar Orden
+                </button>
+            </div>
+        </div>
+    </div>
+    
+    <div id="confirmationModal" class="modal fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 hidden z-50">
+        <div class="bg-white rounded-lg p-6 max-w-sm w-full text-center modal-content">
+            <div class="mx-auto w-12 h-12 bg-red-100 rounded-full flex items-center justify-center mb-4">
+                <svg class="w-6 h-6 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path>
+                </svg>
+            </div>
+            <h3 class="text-lg font-semibold text-gray-900 mb-2">¿Estás seguro?</h3>
+            <p class="text-sm text-gray-500">Esta acción no se puede deshacer. Todos los datos de esta orden se perderán permanentemente.</p>
+            <div class="flex justify-center space-x-4 mt-6">
+                <button onclick="app.closeConfirmationModal()" class="px-4 py-2 text-gray-600 hover:text-gray-800 transition-colors rounded-md">
+                    Cancelar
+                </button>
+                <button onclick="app.deleteOrder()" class="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-md transition-colors">
+                    Eliminar
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div id="skuModal" class="modal fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 hidden z-50">
+        <div class="bg-white rounded-lg max-w-4xl w-full modal-content">
+            <div class="flex justify-between items-center p-6 border-b">
+                <h2 class="text-xl font-bold">Gestión de SKUs y EPCs</h2>
+                <button onclick="app.closeSkuModal()" class="text-gray-500 hover:text-gray-700">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                    </svg>
+                </button>
+            </div>
+            <div class="p-6">
+                <form id="skuForm" onsubmit="app.saveSkuData(event)">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                        <div>
+                            <label for="skuStyle" class="block text-sm font-medium text-gray-700 mb-2">Estilo</label>
+                            <div class="flex space-x-2">
+                                <select id="skuStyleSelect" class="w-2/3 p-3 border border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500" onchange="app.handleStyleChange(this.value, 'select')">
+                                    <option value="">Selecciona o añade un estilo</option>
+                                </select>
+                                <input type="text" id="skuStyleInput" placeholder="Añadir nuevo estilo" class="w-1/3 p-3 border border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500" oninput="app.handleStyleChange(this.value, 'input')">
+                            </div>
+                        </div>
+                        <div>
+                            <label for="skuColor" class="block text-sm font-medium text-gray-700 mb-2">Color</label>
+                            <div class="flex space-x-2">
+                                <select id="skuColorSelect" class="w-2/3 p-3 border border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500" onchange="app.handleColorChange(this.value, 'select')">
+                                    <option value="">Selecciona o añade un color</option>
+                                </select>
+                                <input type="text" id="skuColorInput" placeholder="Añadir nuevo color" class="w-1/3 p-3 border border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500" oninput="app.handleColorChange(this.value, 'input')">
+                            </div>
+                        </div>
+                    </div>
+                    <div id="skuInputsContainer" class="mt-4"></div>
+                    <div class="flex justify-end space-x-3 mt-6 pt-4 border-t">
+                        <button type="button" onclick="app.closeSkuModal()" class="px-6 py-2 text-gray-600 hover:text-gray-800 transition-colors">
+                            Cancelar
+                        </button>
+                        <button type="submit" class="bg-purple-600 hover:bg-purple-700 text-white px-6 py-2 rounded-md transition-colors">
+                            Guardar SKUs
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        const app = {
+            // Referencias del DOM
+            DOM: {
+                orderSelect: document.getElementById('orderSelect'),
+                orderContent: document.getElementById('orderContent'),
+                newOrderModal: document.getElementById('newOrderModal'),
+                orderColorSelect: document.getElementById('orderColor'),
+                orderStyleSelect: document.getElementById('orderStyle'),
+                newOrderForm: document.getElementById('newOrderForm'),
+                orderNumberInput: document.getElementById('orderNumber'),
+                sizesContainer: document.getElementById('sizesContainer'),
+                scanModal: document.getElementById('scanModal'),
+                scanSizeSpan: document.getElementById('scanSize'),
+                scannerInput: document.getElementById('scannerInput'),
+                scannedInBoxSpan: document.getElementById('scannedInBox'),
+                piecesPerBoxSpan: document.getElementById('piecesPerBox'),
+                smallBoxCheck: document.getElementById('smallBoxCheck'),
+                scanMessageDiv: document.getElementById('scanMessage'),
+                notification: document.getElementById('notification'),
+                maintenanceModal: document.getElementById('maintenanceModal'),
+                maintenanceOrderSelect: document.getElementById('maintenanceOrderSelect'),
+                maintenanceContent: document.getElementById('maintenanceContent'),
+                confirmationModal: document.getElementById('confirmationModal'),
+                // Nuevas referencias del DOM
+                skuModal: document.getElementById('skuModal'),
+                skuColorSelect: document.getElementById('skuColorSelect'),
+                skuColorInput: document.getElementById('skuColorInput'),
+                skuStyleSelect: document.getElementById('skuStyleSelect'),
+                skuStyleInput: document.getElementById('skuStyleInput'),
+                skuInputsContainer: document.getElementById('skuInputsContainer')
+            },
+
+            // Estado de la aplicación
+            state: {
+                orders: {},
+                productData: {},
+                styles: [],
+                colors: [],
+                currentOrderNumber: null,
+                currentSize: null,
+                scannedInBox: 0,
+                isSmallBox: false,
+                piecesPerBox: 0,
+                allSizes: ['XS', 'S', 'M', 'L', 'XL', '2XL', '3XL', '4XL', '5XL', 'L TALL', 'XL TALL', '2XL TALL', '3XL TALL', '4XL TALL', '5XL TALL']
+            },
+
+            // Funciones de Inicialización y Almacenamiento
+            init() {
+                this.loadOrders();
+                this.loadProductData(); 
+                this.loadStyles();
+                this.loadColors();
+                this.updateOrderSelects();
+                this.DOM.newOrderForm.addEventListener('submit', this.createNewOrder.bind(this));
+                this.DOM.scannerInput.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter') {
+                        e.preventDefault();
+                        this.processScannedCode();
+                    }
+                });
+            },
+
+            loadOrders() {
+                const storedOrders = localStorage.getItem('orders');
+                if (storedOrders) {
+                    this.state.orders = JSON.parse(storedOrders);
+                }
+            },
+
+            loadProductData() {
+                const storedData = localStorage.getItem('productData');
+                if (storedData) {
+                    this.state.productData = JSON.parse(storedData);
+                }
+            },
+
+            loadStyles() {
+                const storedStyles = localStorage.getItem('styles');
+                if (storedStyles) {
+                    this.state.styles = JSON.parse(storedStyles);
+                }
+            },
+
+            loadColors() {
+                const storedColors = localStorage.getItem('colors');
+                if (storedColors) {
+                    this.state.colors = JSON.parse(storedColors);
+                }
+            },
+
+            saveOrders() {
+                localStorage.setItem('orders', JSON.stringify(this.state.orders));
+            },
+
+            saveProductData() {
+                localStorage.setItem('productData', JSON.stringify(this.state.productData));
+            },
+
+            saveStyles() {
+                localStorage.setItem('styles', JSON.stringify(this.state.styles));
+            },
+
+            saveColors() {
+                localStorage.setItem('colors', JSON.stringify(this.state.colors));
+            },
+
+            // Funciones de los Modales
+            showNewOrderModal() {
+                this.DOM.newOrderModal.classList.remove('hidden');
+                this.DOM.newOrderForm.reset();
+                this.DOM.sizesContainer.innerHTML = '';
+                this.populateStyleSelect(this.DOM.orderStyleSelect);
+                this.populateColorSelect(this.DOM.orderColorSelect);
+            },
+
+            closeNewOrderModal() {
+                this.DOM.newOrderModal.classList.add('hidden');
+                this.DOM.newOrderForm.reset();
+            },
+
+            showMaintenanceModal() {
+                this.DOM.maintenanceModal.classList.remove('hidden');
+                this.updateOrderSelects();
+                this.DOM.maintenanceContent.innerHTML = '';
+            },
+
+            closeMaintenanceModal() {
+                this.DOM.maintenanceModal.classList.add('hidden');
+                this.DOM.maintenanceOrderSelect.value = '';
+                this.DOM.maintenanceContent.innerHTML = '';
+            },
+            
+            showSkuModal() {
+                this.DOM.skuModal.classList.remove('hidden');
+                this.DOM.skuStyleInput.value = '';
+                this.DOM.skuColorInput.value = '';
+                this.updateStyleAndColorSelects();
+                this.DOM.skuInputsContainer.innerHTML = '';
+            },
+
+            closeSkuModal() {
+                this.DOM.skuModal.classList.add('hidden');
+            },
+
+            showConfirmationModal() {
+                const orderNumber = this.DOM.maintenanceOrderSelect.value;
+                if (!orderNumber) {
+                    alert('Por favor, selecciona una orden para eliminar.');
+                    return;
+                }
+                this.DOM.confirmationModal.classList.remove('hidden');
+            },
+
+            closeConfirmationModal() {
+                this.DOM.confirmationModal.classList.add('hidden');
+            },
+
+            openScanModal() {
+                this.DOM.scanSizeSpan.textContent = this.state.currentSize;
+                this.DOM.scannerInput.value = '';
+                this.DOM.scanMessageDiv.textContent = '';
+                this.DOM.scannerInput.classList.remove('border-green-500', 'border-red-500');
+                this.DOM.scanModal.classList.remove('hidden');
+                setTimeout(() => this.DOM.scannerInput.focus(), 100);
+            },
+
+            closeScanModal() {
+                this.DOM.scanModal.classList.add('hidden');
+                this.state.scannedInBox = 0;
+                this.saveOrders();
+                this.showOrder(this.state.currentOrderNumber);
+            },
+
+            // Funciones de Visualización y Datos
+            populateStyleSelect(selectElement) {
+                selectElement.innerHTML = '<option value="">Selecciona un estilo</option>';
+                this.state.styles.forEach(style => {
+                    const option = document.createElement('option');
+                    option.value = style;
+                    option.textContent = style;
+                    selectElement.appendChild(option);
+                });
+            },
+
+            populateColorSelect(selectElement) {
+                selectElement.innerHTML = '<option value="">Selecciona un color</option>';
+                this.state.colors.forEach(color => {
+                    const option = document.createElement('option');
+                    option.value = color;
+                    option.textContent = color;
+                    selectElement.appendChild(option);
+                });
+            },
+
+            // Funciones del Modal de Nueva Orden
+            generateSizeInputs() {
+                const color = this.DOM.orderColorSelect.value.trim().toLowerCase();
+                const style = this.DOM.orderStyleSelect.value.trim().toUpperCase();
+
+                let html = '';
+
+                if (color && style) {
+                    const productSkus = this.state.productData[style]?.[color] || {};
+                    this.state.allSizes.forEach(size => {
+                        const sku = productSkus[size] || 'No asignado';
+                        html += `
+                            <div class="size-row">
+                                <div class="size-header">${size} <span class="text-xs font-normal text-gray-500"> - SKU: ${sku}</span></div>
+                                <div class="size-inputs">
+                                    <div class="box-type-section">
+                                        <div class="box-type-header">Cajas Grandes</div>
+                                        <div class="input-group">
+                                            <label>Cantidad:</label>
+                                            <input type="number" id="${size}_large_count" min="0" value="0">
+                                        </div>
+                                        <div class="input-group">
+                                            <label>Piezas/Caja:</label>
+                                            <input type="number" id="${size}_large_pieces" min="0" value="0">
+                                        </div>
+                                    </div>
+                                    <div class="box-type-section">
+                                        <div class="box-type-header">Cajas Pequeñas</div>
+                                        <div class="input-group">
+                                            <label>Cantidad:</label>
+                                            <input type="number" id="${size}_small_count" min="0" value="0">
+                                        </div>
+                                        <div class="input-group">
+                                            <label>Piezas/Caja:</label>
+                                            <input type="number" id="${size}_small_pieces" min="0" value="0">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        `;
+                    });
+                }
+                this.DOM.sizesContainer.innerHTML = html;
+            },
+
+            createNewOrder(e) {
+                e.preventDefault();
+                const orderNumber = this.DOM.orderNumberInput.value.trim();
+                const color = this.DOM.orderColorSelect.value.trim().toLowerCase();
+                const style = this.DOM.orderStyleSelect.value.trim().toUpperCase();
+                
+                if (this.state.orders[orderNumber]) {
+                    alert('Ya existe una orden con este número.');
+                    return;
+                }
+                if (!color || !style) {
+                    alert('Por favor, selecciona un estilo y un color.');
+                    return;
+                }
+
+                const productSkus = this.state.productData[style]?.[color];
+                if (!productSkus) {
+                    alert('No se encontraron SKUs para esta combinación de estilo y color. Por favor, asegúrate de haberlos creado en la Gestión de SKUs.');
+                    return;
+                }
+                
+                const sizesData = {};
+                let totalPieces = 0;
+
+                this.state.allSizes.forEach(size => {
+                    const largeCount = parseInt(document.getElementById(`${size}_large_count`).value) || 0;
+                    const largePieces = parseInt(document.getElementById(`${size}_large_pieces`).value) || 0;
+                    const smallCount = parseInt(document.getElementById(`${size}_small_count`).value) || 0;
+                    const smallPieces = parseInt(document.getElementById(`${size}_small_pieces`).value) || 0;
+                    const expectedPieces = (largeCount * largePieces) + (smallCount * smallPieces);
+
+                    if (expectedPieces > 0) {
+                        if (!productSkus[size]) {
+                             alert(`No hay un SKU definido para la talla ${size} en esta combinación de producto. Por favor, defínelo en Gestión de SKUs antes de crear la orden.`);
+                             return;
+                        }
+
+                        totalPieces += expectedPieces;
+                        sizesData[size] = {
+                            sku: productSkus[size],
+                            large_count: largeCount,
+                            large_pieces: largePieces,
+                            small_count: smallCount,
+                            small_pieces: smallPieces,
+                            expectedPieces: expectedPieces,
+                            scannedPieces: 0,
+                            scannedLargeBoxes: 0,
+                            scannedSmallBoxes: 0
+                        };
+                    }
+                });
+
+                if (totalPieces === 0) {
+                    alert('La orden debe tener al menos una talla con piezas.');
+                    return;
+                }
+
+                this.state.orders[orderNumber] = {
+                    orderNumber: orderNumber,
+                    color: color,
+                    style: style,
+                    sizes: sizesData,
+                    totalPieces: totalPieces
+                };
+
+                this.saveOrders();
+                this.updateOrderSelects();
+                this.showOrder(orderNumber);
+                this.closeNewOrderModal();
+                alert('Orden creada exitosamente');
+            },
+
+            // Funciones de Visualización de Orden
+            updateOrderSelects() {
+                this.updateSelectElement(this.DOM.orderSelect);
+                this.updateSelectElement(this.DOM.maintenanceOrderSelect);
+            },
+
+            updateSelectElement(selectElement) {
+                const currentOrder = selectElement.value;
+                selectElement.innerHTML = '<option value="">Selecciona una orden</option>';
+                for (const orderNumber in this.state.orders) {
+                    const option = document.createElement('option');
+                    option.value = orderNumber;
+                    option.textContent = `Orden ${orderNumber}`;
+                    selectElement.appendChild(option);
+                }
+                if (currentOrder && this.state.orders[currentOrder]) {
+                    selectElement.value = currentOrder;
+                }
+            },
+
+            showOrder(orderNumber) {
+                if (!orderNumber) {
+                    this.DOM.orderContent.innerHTML = `<div class="text-center text-gray-500 py-8"><p class="text-lg">Selecciona una orden para ver los detalles.</p></div>`;
+                    return;
+                }
+                this.state.currentOrderNumber = orderNumber;
+                const order = this.state.orders[orderNumber];
+                let orderDetails = `<p class="font-semibold text-gray-700 mb-2">Detalles de la orden ${orderNumber}:</p>`;
+                orderDetails += `<p class="text-sm text-gray-600">Color: <span class="font-semibold">${order.color}</span> | Estilo: <span class="font-semibold">${order.style}</span></p>`;
+                orderDetails += `<div class="mb-4 text-center"><p class="text-xl font-bold">Total de Piezas: <span class="text-blue-600">${order.totalPieces}</span></p></div>`;
+                let sizeListHTML = `<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">`;
+                for (const size in order.sizes) {
+                    const sizeData = order.sizes[size];
+                    const totalBoxes = sizeData.scannedLargeBoxes + sizeData.scannedSmallBoxes;
+                    const progress = Math.min(100, (sizeData.scannedPieces / sizeData.expectedPieces) * 100) || 0;
+                    sizeListHTML += `
+                        <div class="bg-gray-50 rounded-lg p-4 shadow-sm border border-gray-200">
+                            <h4 class="font-bold text-gray-800">${size}</h4>
+                            <p class="text-xs text-gray-600">SKU: <span class="font-semibold">${sizeData.sku || 'N/A'}</span></p>
+                            <p class="text-sm text-gray-600">Esperado: <span class="font-semibold">${sizeData.expectedPieces}</span> piezas</p>
+                            <p class="text-sm text-gray-600">Escaneado: <span id="${orderNumber}_${size}_scanned" class="font-semibold text-blue-500">${sizeData.scannedPieces}</span> piezas</p>
+                            <p class="text-sm text-gray-600">Cajas completadas: <span id="${orderNumber}_${size}_boxes" class="font-semibold text-green-500">${totalBoxes}</span></p>
+                            <div class="w-full bg-gray-200 rounded-full h-2.5 mt-2">
+                                <div id="${orderNumber}_${size}_progress" class="bg-blue-600 h-2.5 rounded-full" style="width: ${progress}%;"></div>
+                            </div>
+                            <button onclick="app.startScanning('${orderNumber}', '${size}')" class="mt-4 w-full bg-blue-500 hover:bg-blue-600 text-white font-semibold py-2 px-4 rounded transition-colors">
+                                Escanear ${size}
+                            </button>
+                        </div>
+                    `;
+                }
+                sizeListHTML += `</div>`;
+                this.DOM.orderContent.innerHTML = orderDetails + sizeListHTML;
+            },
+
+            // Funciones del Modal de Escáner
+            startScanning(orderNumber, size) {
+                this.state.currentOrderNumber = orderNumber;
+                this.state.currentSize = size;
+                const order = this.state.orders[orderNumber];
+                const sizeData = order.sizes[size];
+                this.state.scannedInBox = 0;
+                this.state.isSmallBox = false;
+                const smallBoxCheck = this.DOM.smallBoxCheck;
+                if (sizeData.small_count > 0 && sizeData.scannedSmallBoxes < sizeData.small_count) {
+                    smallBoxCheck.disabled = false;
+                    smallBoxCheck.classList.remove('disabled-checkbox');
+                } else {
+                    smallBoxCheck.disabled = true;
+                    smallBoxCheck.classList.add('disabled-checkbox');
+                }
+                smallBoxCheck.checked = false;
+                this.updateBoxSize();
+                this.openScanModal();
+            },
+
+            updateBoxSize() {
+                const order = this.state.orders[this.state.currentOrderNumber];
+                const sizeData = order.sizes[this.state.currentSize];
+                this.state.isSmallBox = this.DOM.smallBoxCheck.checked;
+                this.state.piecesPerBox = this.state.isSmallBox ? sizeData.small_pieces : sizeData.large_pieces;
+                this.state.scannedInBox = 0;
+                this.updateBoxStatus();
+                this.DOM.scannerInput.focus();
+            },
+
+            updateBoxStatus() {
+                this.DOM.scannedInBoxSpan.textContent = this.state.scannedInBox;
+                this.DOM.piecesPerBoxSpan.textContent = this.state.piecesPerBox;
+            },
+
+            processScannedCode() {
+                const code = this.DOM.scannerInput.value.trim();
+                const order = this.state.orders[this.state.currentOrderNumber];
+                const sizeData = order.sizes[this.state.currentSize];
+                
+                if (sizeData.sku && code !== sizeData.sku) {
+                    this.showScanMessage('❌ SKU incorrecto. Escanee el código correcto para esta talla.', 'red');
+                    return;
+                }
+                
+                if (this.state.scannedInBox >= this.state.piecesPerBox) {
+                    this.showScanMessage('❌ Caja ya completa. Cierre el modal para continuar.', 'red');
+                    return;
+                }
+                
+                if (sizeData.scannedPieces >= sizeData.expectedPieces) {
+                    this.showScanMessage('❌ Orden de producción para esta talla completada.', 'red');
+                    return;
+                }
+                
+                this.state.scannedInBox++;
+                sizeData.scannedPieces++;
+                if (this.state.scannedInBox === this.state.piecesPerBox) {
+                    if (this.state.isSmallBox) {
+                        sizeData.scannedSmallBoxes++;
+                    } else {
+                        sizeData.scannedLargeBoxes++;
+                    }
+                    this.showNotification('Caja completada ✅');
+                    this.closeScanModal();
+                } else {
+                    this.showScanMessage('✅ Pieza registrada. Faltan ' + (this.state.piecesPerBox - this.state.scannedInBox) + ' piezas.', 'green');
+                    this.updateBoxStatus();
+                }
+                this.saveOrders();
+            },
+
+            showScanMessage(message, type) {
+                this.DOM.scanMessageDiv.textContent = message;
+                this.DOM.scanMessageDiv.classList.remove('text-green-600', 'text-red-600');
+                this.DOM.scanMessageDiv.classList.add(`text-${type}-600`);
+                this.DOM.scannerInput.classList.add(`border-${type}-500`);
+                setTimeout(() => {
+                    this.DOM.scannerInput.value = '';
+                    this.DOM.scannerInput.classList.remove(`border-${type}-500`);
+                    this.DOM.scanMessageDiv.textContent = '';
+                }, 500);
+            },
+            
+            showNotification(message) {
+                this.DOM.notification.textContent = message;
+                this.DOM.notification.classList.remove('hidden', 'translate-x-full');
+                this.DOM.notification.classList.add('translate-x-0');
+                setTimeout(() => {
+                    this.DOM.notification.classList.remove('translate-x-0');
+                    this.DOM.notification.classList.add('translate-x-full');
+                    setTimeout(() => this.DOM.notification.classList.add('hidden'), 500);
+                }, 2000);
+            },
+
+            // Funciones del Modal de Mantenimiento
+            loadOrderForMaintenance(orderNumber) {
+                if (!orderNumber) {
+                    this.DOM.maintenanceContent.innerHTML = '';
+                    return;
+                }
+                this.state.currentOrderNumber = orderNumber;
+                const order = this.state.orders[orderNumber];
+                let maintenanceHTML = `
+                    <h3 class="text-lg font-semibold text-gray-800 mb-4">Mantenimiento de Orden ${orderNumber}</h3>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700">Color:</label>
+                            <input type="text" value="${order.color || 'N/A'}" readonly class="w-full p-2 bg-gray-200 border border-gray-300 rounded-md text-sm">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700">Estilo:</label>
+                            <input type="text" value="${order.style || 'N/A'}" readonly class="w-full p-2 bg-gray-200 border border-gray-300 rounded-md text-sm">
+                        </div>
+                    </div>
+                    <p class="text-sm text-gray-600 mb-4">Edita las cantidades, el SKU y elimina tallas si es necesario.</p>
+                    <div id="sizeMaintenanceContainer" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                `;
+                const existingSizes = Object.keys(order.sizes);
+                existingSizes.forEach(size => {
+                    const sizeData = order.sizes[size];
+                    maintenanceHTML += `
+                        <div class="bg-gray-50 rounded-lg p-4 shadow-sm border border-gray-200" id="maint_${size}_card">
+                            <div class="flex justify-between items-center mb-2">
+                                <h4 class="font-bold text-gray-800">${size}</h4>
+                                <div class="flex space-x-2">
+                                    <button onclick="app.resetScannedData('${orderNumber}', '${size}')" class="text-red-500 hover:text-red-700 text-xs font-semibold">Eliminar Datos Escaneados</button>
+                                    <button onclick="app.removeSizeFromMaintenance('${orderNumber}', '${size}')" class="text-white bg-red-500 hover:bg-red-600 text-xs px-2 py-1 rounded">Eliminar Talla</button>
+                                </div>
+                            </div>
+                            <div class="space-y-3">
+                                <div>
+                                    <label class="block text-xs font-medium text-gray-500">SKU:</label>
+                                    <input type="text" id="maint_${size}_sku" value="${sizeData.sku || ''}" class="w-full p-2 border border-gray-300 rounded-md text-sm">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-medium text-gray-500">Cantidad Cajas Grandes:</label>
+                                    <input type="number" id="maint_${size}_large_count" value="${sizeData.large_count}" min="0" class="w-full p-2 border border-gray-300 rounded-md text-sm">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-medium text-gray-500">Piezas/Caja Grande:</label>
+                                    <input type="number" id="maint_${size}_large_pieces" value="${sizeData.large_pieces}" min="0" class="w-full p-2 border border-gray-300 rounded-md text-sm">
+                                </div>
+                                <hr class="my-2 border-gray-200">
+                                <div>
+                                    <label class="block text-xs font-medium text-gray-500">Cantidad Cajas Pequeñas:</label>
+                                    <input type="number" id="maint_${size}_small_count" value="${sizeData.small_count}" min="0" class="w-full p-2 border border-gray-300 rounded-md text-sm">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-medium text-gray-500">Piezas/Caja Pequeña:</label>
+                                    <input type="number" id="maint_${size}_small_pieces" value="${sizeData.small_pieces}" min="0" class="w-full p-2 border border-gray-300 rounded-md text-sm">
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                });
+                maintenanceHTML += `</div><hr class="my-6 border-gray-300">`;
+                maintenanceHTML += this.renderNewSizeForm(order);
+                this.DOM.maintenanceContent.innerHTML = maintenanceHTML;
+            },
+
+            renderNewSizeForm(order) {
+                const existingSizes = Object.keys(order.sizes);
+                const availableSizes = this.state.allSizes.filter(size => !existingSizes.includes(size));
+
+                if (availableSizes.length === 0) {
+                    return `<p class="text-sm text-gray-500 text-center">No hay más tallas disponibles para agregar a esta orden.</p>`;
+                }
+
+                let sizeOptions = availableSizes.map(size => `<option value="${size}">${size}</option>`).join('');
+
+                return `
+                    <div class="bg-gray-100 p-4 rounded-lg">
+                        <h3 class="font-bold text-gray-800 mb-4">Añadir una Talla</h3>
+                        <div class="mb-4">
+                            <label for="add_size_select" class="block text-sm font-medium text-gray-700">Seleccionar Talla</label>
+                            <select id="add_size_select" class="w-full p-2 border border-gray-300 rounded-md text-sm">
+                                <option value="">Selecciona una talla...</option>
+                                ${sizeOptions}
+                            </select>
+                        </div>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                            <div class="box-type-section bg-white p-4">
+                                <div class="box-type-header">Cajas Grandes</div>
+                                <div class="input-group">
+                                    <label>Cantidad:</label>
+                                    <input type="number" id="add_size_large_count" min="0" value="0">
+                                </div>
+                                <div class="input-group mt-2">
+                                    <label>Piezas/Caja:</label>
+                                    <input type="number" id="add_size_large_pieces" min="0" value="0">
+                                </div>
+                            </div>
+                            <div class="box-type-section bg-white p-4">
+                                <div class="box-type-header">Cajas Pequeñas</div>
+                                <div class="input-group">
+                                    <label>Cantidad:</label>
+                                    <input type="number" id="add_size_small_count" min="0" value="0">
+                                </div>
+                                <div class="input-group mt-2">
+                                    <label>Piezas/Caja:</label>
+                                    <input type="number" id="add_size_small_pieces" min="0" value="0">
+                                </div>
+                            </div>
+                        </div>
+                        <button type="button" onclick="app.addSizeToOrder()" class="w-full bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded-md transition-colors mt-2">
+                            Añadir Talla a la Orden
+                        </button>
+                    </div>
+                `;
+            },
+
+            addSizeToOrder() {
+                const orderNumber = this.state.currentOrderNumber;
+                if (!orderNumber) return;
+
+                const order = this.state.orders[orderNumber];
+                const newSize = document.getElementById('add_size_select').value;
+                const largeCount = parseInt(document.getElementById('add_size_large_count').value) || 0;
+                const largePieces = parseInt(document.getElementById('add_size_large_pieces').value) || 0;
+                const smallCount = parseInt(document.getElementById('add_size_small_count').value) || 0;
+                const smallPieces = parseInt(document.getElementById('add_size_small_pieces').value) || 0;
+
+                if (!newSize) {
+                    alert('Por favor, selecciona una talla para añadir.');
+                    return;
+                }
+                
+                const expectedPieces = (largeCount * largePieces) + (smallCount * smallPieces);
+                if (expectedPieces <= 0) {
+                    alert('La nueva talla debe tener al menos una pieza.');
+                    return;
+                }
+
+                const productSkus = this.state.productData[order.style]?.[order.color];
+                if (!productSkus || !productSkus[newSize]) {
+                    alert(`No hay un SKU definido para la talla ${newSize} en esta combinación de producto. Por favor, defínelo en Gestión de SKUs antes de añadirlo.`);
+                    return;
+                }
+
+                order.sizes[newSize] = {
+                    sku: productSkus[newSize],
+                    large_count: largeCount,
+                    large_pieces: largePieces,
+                    small_count: smallCount,
+                    small_pieces: smallPieces,
+                    expectedPieces: expectedPieces,
+                    scannedPieces: 0,
+                    scannedLargeBoxes: 0,
+                    scannedSmallBoxes: 0
+                };
+                
+                order.totalPieces += expectedPieces;
+                this.saveOrders();
+                this.loadOrderForMaintenance(orderNumber);
+                this.showOrder(orderNumber);
+                alert(`Talla ${newSize} añadida exitosamente.`);
+            },
+
+            saveMaintenanceChanges() {
+                const orderNumber = this.DOM.maintenanceOrderSelect.value;
+                if (!orderNumber) {
+                    alert('Por favor, selecciona una orden para guardar.');
+                    return;
+                }
+                const order = this.state.orders[orderNumber];
+                let newTotalPieces = 0;
+                const currentSizes = Object.keys(order.sizes);
+                currentSizes.forEach(size => {
+                    const sizeData = order.sizes[size];
+                    const largeCount = parseInt(document.getElementById(`maint_${size}_large_count`).value) || 0;
+                    const largePieces = parseInt(document.getElementById(`maint_${size}_large_pieces`).value) || 0;
+                    const smallCount = parseInt(document.getElementById(`maint_${size}_small_count`).value) || 0;
+                    const smallPieces = parseInt(document.getElementById(`maint_${size}_small_pieces`).value) || 0;
+                    const sku = document.getElementById(`maint_${size}_sku`).value.trim();
+                    const expectedPieces = (largeCount * largePieces) + (smallCount * smallPieces);
+                    
+                    if (expectedPieces > 0) {
+                        sizeData.large_count = largeCount;
+                        sizeData.large_pieces = largePieces;
+                        sizeData.small_count = smallCount;
+                        sizeData.small_pieces = smallPieces;
+                        sizeData.sku = sku;
+                        sizeData.expectedPieces = expectedPieces;
+                        newTotalPieces += expectedPieces;
+                    } else {
+                        delete order.sizes[size];
+                    }
+                });
+                order.totalPieces = newTotalPieces;
+                this.saveOrders();
+                this.updateOrderSelects();
+                this.showOrder(orderNumber);
+                this.closeMaintenanceModal();
+                alert('Cambios guardados exitosamente.');
+            },
+
+            removeSizeFromMaintenance(orderNumber, size) {
+                const order = this.state.orders[orderNumber];
+                const sizeCard = document.getElementById(`maint_${size}_card`);
+                if (confirm(`¿Estás seguro de que quieres eliminar la talla ${size} de esta orden?`)) {
+                    order.totalPieces -= order.sizes[size].expectedPieces;
+                    delete order.sizes[size];
+                    this.saveOrders();
+                    sizeCard.remove();
+                    this.loadOrderForMaintenance(orderNumber);
+                    this.showOrder(orderNumber);
+                    alert('Talla eliminada exitosamente. Recuerda Guardar Cambios para que la modificación sea permanente.');
+                }
+            },
+
+            resetScannedData(orderNumber, size) {
+                const order = this.state.orders[orderNumber];
+                const sizeData = order.sizes[size];
+                if (confirm(`¿Estás seguro de que quieres restablecer los datos escaneados para la talla ${size}?`)) {
+                    sizeData.scannedPieces = 0;
+                    sizeData.scannedLargeBoxes = 0;
+                    sizeData.scannedSmallBoxes = 0;
+                    this.saveOrders();
+                    this.loadOrderForMaintenance(orderNumber);
+                    this.showOrder(orderNumber);
+                    alert('Datos escaneados restablecidos. Recuerda Guardar Cambios para que la modificación sea permanente.');
+                }
+            },
+
+            downloadOrderData() {
+                const orderNumber = this.DOM.maintenanceOrderSelect.value;
+                if (!orderNumber) {
+                    alert('Por favor, selecciona una orden para descargar.');
+                    return;
+                }
+                const order = this.state.orders[orderNumber];
+                const data = JSON.stringify(order, null, 2);
+                const blob = new Blob([data], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `orden_${orderNumber}.json`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+            },
+
+            deleteOrder() {
+                const orderNumber = this.DOM.maintenanceOrderSelect.value;
+                delete this.state.orders[orderNumber];
+                this.saveOrders();
+                this.updateOrderSelects();
+                this.DOM.orderSelect.value = '';
+                this.showOrder(null);
+                this.closeConfirmationModal();
+                this.closeMaintenanceModal();
+                alert('Orden eliminada exitosamente.');
+            },
+
+            // Funciones del Modal de Gestión de SKUs
+            handleStyleChange(value, type) {
+                if (type === 'select') {
+                    this.DOM.skuStyleInput.value = '';
+                } else if (type === 'input') {
+                    this.DOM.skuStyleSelect.value = '';
+                }
+                this.renderSkuInputs();
+            },
+
+            handleColorChange(value, type) {
+                if (type === 'select') {
+                    this.DOM.skuColorInput.value = '';
+                } else if (type === 'input') {
+                    this.DOM.skuColorSelect.value = '';
+                }
+                this.renderSkuInputs();
+            },
+
+            updateStyleAndColorSelects() {
+                this.populateStyleSelect(this.DOM.skuStyleSelect);
+                this.populateColorSelect(this.DOM.skuColorSelect);
+                this.renderSkuInputs();
+            },
+
+            renderSkuInputs() {
+                const selectedStyle = this.DOM.skuStyleSelect.value;
+                const newStyle = this.DOM.skuStyleInput.value.trim().toUpperCase();
+                const selectedColor = this.DOM.skuColorSelect.value;
+                const newColor = this.DOM.skuColorInput.value.trim().toLowerCase();
+
+                const style = selectedStyle || newStyle;
+                const color = selectedColor || newColor;
+                
+                let html = '';
+
+                if (style && color) {
+                    const existingSkus = this.state.productData[style]?.[color] || {};
+                    html = `<h3 class="font-semibold text-gray-800 mb-2">Asignar SKUs para Estilo ${style} - Color ${color}</h3><div class="space-y-3">`;
+                    this.state.allSizes.forEach(size => {
+                        const skuValue = existingSkus[size] || '';
+                        html += `
+                            <div>
+                                <label for="sku_${size}" class="block text-xs font-medium text-gray-500">${size} SKU/EPC:</label>
+                                <input type="text" id="sku_${size}" value="${skuValue}" class="w-full p-2 border border-gray-300 rounded-md text-sm">
+                            </div>
+                        `;
+                    });
+                    html += `</div>`;
+                } else {
+                    html = `<p class="text-gray-500 text-center">Selecciona un estilo y color o agrega uno nuevo para asignar los SKUs.</p>`;
+                }
+
+                this.DOM.skuInputsContainer.innerHTML = html;
+            },
+
+            saveSkuData(e) {
+                e.preventDefault();
+                const selectedStyle = this.DOM.skuStyleSelect.value;
+                const newStyle = this.DOM.skuStyleInput.value.trim().toUpperCase();
+                const selectedColor = this.DOM.skuColorSelect.value;
+                const newColor = this.DOM.skuColorInput.value.trim().toLowerCase();
+
+                const style = selectedStyle || newStyle;
+                const color = selectedColor || newColor;
+
+                if (!style || !color) {
+                    alert('Por favor, selecciona o ingresa un estilo y un color.');
+                    return;
+                }
+
+                if (!this.state.productData[style]) {
+                    this.state.productData[style] = {};
+                }
+                this.state.productData[style][color] = {};
+                
+                let hasValidSku = false;
+                this.state.allSizes.forEach(size => {
+                    const sku = document.getElementById(`sku_${size}`).value.trim();
+                    if (sku) {
+                        this.state.productData[style][color][size] = sku;
+                        hasValidSku = true;
+                    }
+                });
+
+                if (!hasValidSku) {
+                    delete this.state.productData[style][color];
+                    if (Object.keys(this.state.productData[style]).length === 0) {
+                        delete this.state.productData[style];
+                    }
+                    alert('No se guardó ningún SKU. No se ingresó información para este producto.');
+                } else {
+                    if (newStyle && !this.state.styles.includes(newStyle)) {
+                        this.state.styles.push(newStyle);
+                        this.state.styles.sort();
+                        this.saveStyles();
+                    }
+                    if (newColor && !this.state.colors.includes(newColor)) {
+                        this.state.colors.push(newColor);
+                        this.state.colors.sort();
+                        this.saveColors();
+                    }
+                    this.saveProductData();
+                    alert('SKUs guardados exitosamente.');
+                }
+                this.closeSkuModal();
+            }
+        };
+        app.init();
+    </script>
+</body>
+</html>
